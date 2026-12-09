@@ -1,6 +1,4 @@
-CREATE DATABASE task_3;
-USE task_3;
-
+USE courses_project_db;
 
 
 CREATE TABLE Instructor_Profiles (
@@ -75,7 +73,7 @@ HAVING COUNT(*) >= 3;
 
 START TRANSACTION;
 -- Before
-SELECT course_id, title, price FROM Courses ORDER BY course_id;
+SELECT course_id, course_name, price FROM Courses ORDER BY course_id;
 
 -- workbench (safe mode update) blocks UPDATE with subquery
 SET SQL_SAFE_UPDATES = 0;
@@ -90,7 +88,62 @@ WHERE course_id IN (
     HAVING COUNT(*) >= 3
 );
 -- After
-SELECT course_id, title, price FROM Courses ORDER BY course_id;
+SELECT course_id, course_name, price FROM Courses ORDER BY course_id;
 
 COMMIT;
 SET SQL_SAFE_UPDATES = 1;
+
+
+-- =================== REPORTS ===================
+
+-- Which students registered on the platform but never enrolled in any course?
+--  Every student in the team's data has at least one enrollment, so this report would return 0 rows
+-- this INSERT ONCE to add a student who registered but never enrolled
+
+INSERT INTO Students (full_name, email, mobile, city, join_date, wallet_balance)
+VALUES ('Salma Yasser', 'salma.yasser@mail.com', NULL, 'Alexandria', '2026-11-20', 0.00);
+
+SELECT s.student_id, s.full_name, s.email, s.join_date
+FROM Students s
+LEFT JOIN Enrollments e ON e.student_id = s.student_id
+WHERE e.enrollment_id IS NULL;
+
+
+-- Classify every student as Gold, Silver or Bronze based on the total amount they paid.
+
+SELECT s.student_id,
+       s.full_name,
+       COALESCE(SUM(p.amount), 0) AS total_paid,
+       CASE
+           WHEN COALESCE(SUM(p.amount), 0) >= 4000 THEN 'Gold'
+           WHEN COALESCE(SUM(p.amount), 0) >= 1500 THEN 'Silver'
+           ELSE 'Bronze'
+       END AS tier
+FROM Students s
+LEFT JOIN Enrollments e ON e.student_id    = s.student_id
+LEFT JOIN Payments p    ON p.enrollment_id = e.enrollment_id
+GROUP BY s.student_id, s.full_name
+ORDER BY total_paid DESC;
+
+
+-- which course is the most expensive and which is the cheapest?
+
+SELECT category_name, course_name, price, price_rank_desc, price_rank_asc
+FROM (
+    SELECT cat.category_name,
+           c.course_name,
+           c.price,
+           RANK() OVER (PARTITION BY c.category_id ORDER BY c.price DESC) AS price_rank_desc,
+           RANK() OVER (PARTITION BY c.category_id ORDER BY c.price ASC)  AS price_rank_asc
+    FROM Courses c
+    JOIN Categories cat ON cat.category_id = c.category_id
+) ranked
+WHERE price_rank_desc = 1 OR price_rank_asc = 1
+ORDER BY category_name, price DESC;
+
+
+-- Which courses have never been booked by any student?
+
+SELECT c.course_id, c.course_name, c.price
+FROM Courses c
+WHERE c.course_id NOT IN (SELECT course_id FROM Enrollments);
