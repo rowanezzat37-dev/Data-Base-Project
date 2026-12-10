@@ -19,5 +19,30 @@ INSERT INTO Categories (category_name, description) VALUES
 ('Cloud Computing', 'AWS, Azure, and cloud architecture'),
 ('Game Development', NULL),
 ('Graphic Design', 'Branding, typography, and visual identity');
+SELECT * FROM enrollments WHERE student_id = 1;
 
+START TRANSACTION;
+
+INSERT INTO enrollments (student_id, course_id, enrollment_date, status)
+VALUES (1, 3, CURDATE(), 'Pending');
+
+SELECT 
+    c.course_name,
+    c.capacity,
+    COUNT(e.enrollment_id) AS current_enrolled
+FROM Courses c
+LEFT JOIN enrollments e 
+    ON c.course_id = e.course_id AND e.status <> 'Canceled'
+WHERE c.course_id = 3
+GROUP BY c.course_id, c.course_name, c.capacity;
+
+SELECT COUNT(*) AS completed_prerequisite
+FROM enrollments
+WHERE student_id = 1
+  AND course_id = (SELECT prerequisite_course_id FROM Courses WHERE course_id = 3)
+  AND status = 'Completed';
+
+ROLLBACK;
+
+SELECT * FROM enrollments WHERE student_id = 1;
 
